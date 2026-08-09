@@ -15,5 +15,8 @@ Thumbs.db
 dist/
 *.log
 
+# Local resumes (personal data - keep out of git)
+.myresume/
+
 # Test
 coverage/

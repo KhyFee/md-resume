@@ -29,6 +29,17 @@ Write your resume in Markdown, preview it live, and export to PDF. No server, no
 - **Export .md files** - Save your work as Markdown
 - **Browse Templates** - Software Engineer, Product Manager, Designer, Marketing, Minimal
 
+### Local Resume (.myresume)
+Your own resume lives in a gitignored `.myresume/` folder, so your personal data
+never gets committed to the repo or published to GitHub Pages.
+
+- The app automatically loads `.myresume/resume.md` on first run (when nothing is
+  saved in the browser yet) and falls back to the sample template if the folder
+  doesn't exist (e.g. on GitHub Pages).
+- Drop your resume there once (e.g. `cp ../resume/resume.md .myresume/resume.md`)
+  and serve the folder with `make serve` (or `python3 -m http.server 8000`)
+  so the app can fetch it.
+
 ### Themes
 
 | Theme | Best For |
@@ -42,7 +53,7 @@ Write your resume in Markdown, preview it live, and export to PDF. No server, no
 ## Quick Start
 
 ```bash
-# Start a local server
+# Start a local server (or: make serve)
 python3 -m http.server 8000
 
 # Open http://localhost:8000
@@ -127,6 +138,8 @@ Your education...
 │   └── utils.js
 ├── assets/
 │   └── screenshot.png
+├── Makefile
+├── .myresume/          ← your personal resumes (gitignored, local only)
 └── README.md
 ```
 

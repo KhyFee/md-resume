@@ -50,8 +50,8 @@ ${PAGE_BREAK}
         const textarea = document.getElementById('markdown-input');
         
         // Load saved content or use default
-        const savedContent = Utils.getStorage(STORAGE_KEY, defaultContent);
-        textarea.value = savedContent;
+        const savedContent = Utils.getStorage(STORAGE_KEY, null);
+        textarea.value = savedContent !== null ? savedContent : defaultContent;
 
         // Initialize CodeMirror
         setupEditor(textarea);
@@ -75,7 +75,27 @@ ${PAGE_BREAK}
         setupFindReplace();
         
         // Initial stats
-        updateStats(savedContent);
+        updateStats(textarea.value);
+
+        // First run (nothing saved yet): try loading the local .myresume resume
+        if (savedContent === null) {
+            loadMyResume().then(content => {
+                if (content) {
+                    setValue(content);
+                    Preview.render(content);
+                    saveContent();
+                    updateStats(content);
+                }
+            });
+        }
+    }
+
+    // Load resume from the local .myresume folder (gitignored, dev-only).
+    // Falls back silently: the folder doesn't exist on GitHub Pages or file://.
+    function loadMyResume() {
+        return fetch('.myresume/resume.md', { cache: 'no-store' })
+            .then(res => (res.ok ? res.text() : null))
+            .catch(() => null);
     }
     
     function setupEditor(textarea) {
