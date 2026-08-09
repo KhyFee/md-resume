@@ -108,6 +108,10 @@ ${PAGE_BREAK}
             lineWrapping: true,
             viewportMargin: Infinity,
             spellcheck: true,
+            // Add search and jump settings
+            search: {
+                bottom: true
+            },
             extraKeys: {
                 'Ctrl-S': saveHandler,
                 'Cmd-S': saveHandler,
@@ -128,12 +132,18 @@ ${PAGE_BREAK}
         Preview.render(codeMirrorInstance.getValue());
 
         // Set up change listener with debounce
-        codeMirrorInstance.on('change', Utils.debounce(() => {
-            const content = codeMirrorInstance.getValue();
-            Preview.render(content);
-            saveContent();
-            updateStats(content);
-        }, 300));
+        codeMirrorInstance.on('change', () => {
+            updateSaveIndicator('saving');
+            
+            // Debounce the actual rendering and saving
+            if (saveTimeout) clearTimeout(saveTimeout);
+            saveTimeout = setTimeout(() => {
+                const content = codeMirrorInstance.getValue();
+                Preview.render(content);
+                saveContent();
+                updateStats(content);
+            }, 300);
+        });
         
         // Set up sync scrolling
         setupSyncScrolling();
@@ -332,19 +342,24 @@ Brief description of the project and your role.
         const replaceBtn = document.getElementById('replace-btn');
         const replaceAllBtn = document.getElementById('replace-all-btn');
         
+        let searchCursor = null;
+
         if (findBtn && findModal) {
             findBtn.addEventListener('click', () => {
                 findModal.style.display = 'flex';
                 findInput.focus();
+                findInput.select();
             });
             
             closeFind.addEventListener('click', () => {
                 findModal.style.display = 'none';
+                clearSearch();
             });
             
             findModal.addEventListener('click', (e) => {
                 if (e.target === findModal) {
                     findModal.style.display = 'none';
+                    clearSearch();
                 }
             });
             
@@ -354,16 +369,103 @@ Brief description of the project and your role.
                     e.preventDefault();
                     findModal.style.display = 'flex';
                     findInput.focus();
+                    findInput.select();
                 }
                 if (e.key === 'Escape' && findModal.style.display === 'flex') {
                     findModal.style.display = 'none';
+                    clearSearch();
                 }
+            });
+
+            findInput.addEventListener('input', () => {
+                searchCursor = null; // Reset cursor when query changes
+                highlightAll(findInput.value);
             });
             
             findNextBtn.addEventListener('click', () => findNext(findInput.value));
             findPrevBtn.addEventListener('click', () => findPrev(findInput.value));
             replaceBtn.addEventListener('click', () => replace(findInput.value, replaceInput.value));
             replaceAllBtn.addEventListener('click', () => replaceAll(findInput.value, replaceInput.value));
+
+            // Enter key in find input
+            findInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    findNext(findInput.value);
+                }
+            });
+        }
+
+        let markers = [];
+
+        function clearSearch() {
+            markers.forEach(m => m.clear());
+            markers = [];
+        }
+
+        function highlightAll(query) {
+            clearSearch();
+            if (!query || query.length < 2) return;
+
+            const cursor = codeMirrorInstance.getSearchCursor(query, false, {caseFold: true});
+            while (cursor.findNext()) {
+                markers.push(codeMirrorInstance.markText(cursor.from(), cursor.to(), {className: 'search-highlight'}));
+            }
+        }
+
+        function findNext(query) {
+            if (!query) return;
+            
+            if (!searchCursor) {
+                searchCursor = codeMirrorInstance.getSearchCursor(query, codeMirrorInstance.getCursor(), {caseFold: true});
+            }
+
+            if (!searchCursor.findNext()) {
+                // Wrap around
+                searchCursor = codeMirrorInstance.getSearchCursor(query, {line: 0, ch: 0}, {caseFold: true});
+                if (!searchCursor.findNext()) return;
+            }
+
+            codeMirrorInstance.setSelection(searchCursor.from(), searchCursor.to());
+            codeMirrorInstance.scrollIntoView({from: searchCursor.from(), to: searchCursor.to()}, 100);
+        }
+
+        function findPrev(query) {
+            if (!query) return;
+
+            if (!searchCursor) {
+                searchCursor = codeMirrorInstance.getSearchCursor(query, codeMirrorInstance.getCursor(), {caseFold: true});
+            }
+
+            if (!searchCursor.findPrevious()) {
+                // Wrap around to end
+                searchCursor = codeMirrorInstance.getSearchCursor(query, {line: codeMirrorInstance.lineCount() - 1}, {caseFold: true});
+                if (!searchCursor.findPrevious()) return;
+            }
+
+            codeMirrorInstance.setSelection(searchCursor.from(), searchCursor.to());
+            codeMirrorInstance.scrollIntoView({from: searchCursor.from(), to: searchCursor.to()}, 100);
+        }
+
+        function replace(query, replacement) {
+            if (!query) return;
+            const selection = codeMirrorInstance.getSelection();
+            if (selection.toLowerCase() === query.toLowerCase()) {
+                codeMirrorInstance.replaceSelection(replacement);
+                highlightAll(query); // Refresh highlights
+                findNext(query); // Move to next
+            } else {
+                findNext(query);
+            }
+        }
+
+        function replaceAll(query, replacement) {
+            if (!query) return;
+            const content = codeMirrorInstance.getValue();
+            const regex = new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+            const newContent = content.replace(regex, replacement);
+            codeMirrorInstance.setValue(newContent);
+            clearSearch();
         }
     }
     
@@ -416,11 +518,11 @@ Brief description of the project and your role.
     
     function updateStats(content) {
         const charCount = document.getElementById('char-count');
-        const wordCount = document.getElementById('word-count');
         
         if (charCount) {
             const chars = content.length;
-            charCount.textContent = `${chars.toLocaleString()} chars`;
+            const words = content.trim() ? content.trim().split(/\s+/).length : 0;
+            charCount.textContent = `${chars.toLocaleString()} chars | ${words.toLocaleString()} words`;
         }
     }
     
@@ -484,34 +586,19 @@ Brief description of the project and your role.
     }
     
     function findNext(searchTerm) {
-        if (!codeMirrorInstance || !searchTerm) return;
-        codeMirrorInstance.execCommand('find');
-        const state = codeMirrorInstance.state.search;
-        if (state && state.query) {
-            state.query = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-            codeMirrorInstance.execCommand('findNext');
-        }
+        // Now handled by setupFindReplace internal functions
     }
     
     function findPrev(searchTerm) {
-        if (!codeMirrorInstance || !searchTerm) return;
-        const state = codeMirrorInstance.state.search;
-        if (state && state.query) {
-            state.query = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-            codeMirrorInstance.execCommand('findPrev');
-        }
+        // Now handled by setupFindReplace internal functions
     }
     
     function replace(searchTerm, replaceWith) {
-        if (!codeMirrorInstance || !searchTerm) return;
-        const content = codeMirrorInstance.getValue();
-        const regex = new RegExp(searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
-        const newContent = content.replace(regex, replaceWith);
-        codeMirrorInstance.setValue(newContent);
+        // Now handled by setupFindReplace internal functions
     }
     
     function replaceAll(searchTerm, replaceWith) {
-        replace(searchTerm, replaceWith);
+        // Now handled by setupFindReplace internal functions
     }
     
     function exportMarkdown() {

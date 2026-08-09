@@ -20,15 +20,6 @@ const ThemeManager = (function() {
         currentTheme = themeName;
         Utils.setStorage(STORAGE_KEY, themeName);
 
-        // Update all .a4-page elements with new theme class
-        const pages = document.querySelectorAll('.a4-page');
-        pages.forEach(page => {
-            // Remove old theme classes
-            themes.forEach(t => page.classList.remove(`theme-${t}`));
-            // Add new theme class
-            page.classList.add(`theme-${themeName}`);
-        });
-
         // Re-render preview with new theme
         if (window.Preview && window.Editor) {
             Preview.render(Editor.getValue());

@@ -517,6 +517,16 @@ body {
     font-weight: 600;
 }
 
+.search-highlight {
+    background-color: #ffd700;
+    color: #000;
+    border-radius: 2px;
+}
+
+.CodeMirror-selected.search-highlight {
+    background-color: #ff8c00;
+}
+
 ::-webkit-scrollbar {
     width: 8px;
     height: 8px;
