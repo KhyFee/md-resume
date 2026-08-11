@@ -726,3 +726,19 @@ body {
         padding: 8px 12px;
     }
 }
+
+/* Honor OS motion preference — hovers/transforms stay static for vestibular safety. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+    .btn-primary:hover,
+    .btn-primary:active {
+        transform: none;
+    }
+}

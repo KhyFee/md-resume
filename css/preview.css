@@ -114,3 +114,12 @@
         right: 20mm;
     }
 }
+
+@media (prefers-reduced-motion: reduce) {
+    .a4-page {
+        transition: none;
+    }
+    .a4-page:hover {
+        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+}
